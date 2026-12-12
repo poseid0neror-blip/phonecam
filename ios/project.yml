@@ -2,7 +2,7 @@ name: PhoneCam
 options:
   bundleIdPrefix: local.phonecam
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "17.4"
 settings:
   base:
     MARKETING_VERSION: "1.0"

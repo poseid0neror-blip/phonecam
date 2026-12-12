@@ -68,7 +68,7 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
 
         if compressionSession == nil {
-            let dims = CMFormatDescriptionGetMediaDimensions(sampleBuffer.formatDescription!)
+            let dims = sampleBuffer.formatDescription!.dimensions
             createEncoder(width: dims.width, height: dims.height)
         }
         guard let encoder = compressionSession else { return }
@@ -99,25 +99,27 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
             encoderSpecification: spec as CFDictionary,
             imageBufferAttributes: nil,
             compressedDataAllocator: nil,
-            outputCallback: { refcon, _, sampleBuffer in
-                guard let refcon, let sampleBuffer else { return }
+            outputCallback: { _, refcon, status, _, sampleBufferOut in
+                guard status == noErr, let sampleBufferOut, let refcon else { return }
                 let engine = Unmanaged<CameraEngine>.fromOpaque(refcon).takeUnretainedValue()
-                engine.handleEncoded(sampleBuffer)
+                engine.handleEncoded(sampleBufferOut)
             },
-            sourceFrameRefcon: Unmanaged.passUnretained(self).toOpaque(),
+            refcon: Unmanaged.passUnretained(self).toOpaque(),
             compressionSessionOut: &sessionOut)
         guard status == noErr, let encoder = sessionOut else {
             statusHandler?("encoder unavailable (\(status))")
             return
         }
 
-        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_ProfileLevel,
-                             value: kVTProfileLevel_H264_Main_NoB)
-        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_AverageBitRate, value: 3_000_000)
-        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, value: 2.0)
-        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_ExpectedFrameRate, value: 30)
-        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_AllowFrameReordering, value: false)
-        VTSessionSetProperty(encoder, key: kVTCompressionPropertyKey_RealTime, value: true)
+        func set(_ key: CFString, _ value: Any) {
+            VTSessionSetProperty(encoder, key: key, value: value as! CFTypeRef)
+        }
+        set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_Main_AutoLevel)
+        set(kVTCompressionPropertyKey_AverageBitRate, 3_000_000 as NSNumber)
+        set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 2.0 as NSNumber)
+        set(kVTCompressionPropertyKey_ExpectedFrameRate, 30 as NSNumber)
+        set(kVTCompressionPropertyKey_AllowFrameReordering, false as NSNumber)
+        set(kVTCompressionPropertyKey_RealTime, true as NSNumber)
         VTCompressionSessionPrepareToEncodeFrames(encoder)
         compressionSession = sessionOut
     }
@@ -125,17 +127,8 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     private func handleEncoded(_ sampleBuffer: CMSampleBuffer) {
         guard CMSampleBufferGetNumSamples(sampleBuffer) == 1,
               CMSampleBufferIsValid(sampleBuffer),
-              let format = sampleBuffer.formatDescription,
               let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer)
         else { return }
-
-        let isSync = (CMGetAttachment(sampleBuffer,
-            key: kCMSampleBufferAttachmentKey_SampleAttachmentKey,
-            attachmentModeOut: nil) as? String)
-            == (kCMSampleBufferSampleAttachmentKey_IsSyncFrame as String)
-
-        var au = Data()
-        // VideoToolbox puts SPS/PPS inline in sync frames, so mid-stream decoder start works.
 
         // AVCC (4-byte length prefixed NALs) -> Annex-B start codes
         var totalLength = 0
@@ -143,15 +136,20 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         guard CMBlockBufferGetDataPointer(blockBuffer, atOffset: 0, lengthAtOffsetOut: nil,
                                           totalLengthOut: &totalLength,
                                           dataPointerOut: &dataPointer) == noErr,
-              let dataPointer else { return }
+              let dataPointer
+        else { return }
 
         let ptr = UnsafeRawPointer(dataPointer).assumingMemoryBound(to: UInt8.self)
+        var au = Data()
+        var isSync = false
         var offset = 0
         while offset + 4 <= totalLength {
             let nalLen = (UInt32(ptr[offset]) << 24) | (UInt32(ptr[offset + 1]) << 16)
                 | (UInt32(ptr[offset + 2]) << 8) | UInt32(ptr[offset + 3])
             offset += 4
             guard nalLen > 0, offset + Int(nalLen) <= totalLength else { break }
+            let nalType = ptr[offset] & 0x1F
+            if nalType == 5 { isSync = true } // IDR slice; SPS(7)/PPS(8) ride along on keyframes
             au.append(contentsOf: [0, 0, 0, 1])
             au.append(UnsafeBufferPointer(start: ptr + offset, count: Int(nalLen)))
             offset += Int(nalLen)
