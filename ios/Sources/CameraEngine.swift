@@ -69,7 +69,7 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
         if compressionSession == nil {
             let dims = sampleBuffer.formatDescription!.dimensions
-            createEncoder(width: dims.width, height: dims.height)
+            createEncoder(width: UInt32(max(dims.width, 0)), height: UInt32(max(dims.height, 0)))
         }
         guard let encoder = compressionSession else { return }
 
