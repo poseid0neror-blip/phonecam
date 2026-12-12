@@ -20,9 +20,10 @@ ffmpeg лежит в `tools/ffmpeg/bin/ffmpeg.exe` (gyan.dev essentials 9.1).
 ## Статус
 - [x] ПК-сторона: приёмник + OBS Virtual Camera, проверено end-to-end
       (ffmpeg dshow снял кадр с вирт-камеры — тест-паттерн пришёл)
-- [ ] iOS-приложение (Swift, AVFoundation + VideoToolbox + TCP sender)
-- [ ] Сборка IPA через GitHub Actions (бесплатный macOS-раннер, публичный репо)
-- [ ] Установка/продление подписи: SideStore/AltServer на этом же ПК (бесплатный Apple ID)
+- [x] iOS-приложение (Swift, AVFoundation + VideoToolbox + TCP sender) — код написан
+- [x] Сборка IPA через GitHub Actions (бесплатный macOS-раннер, публичный репо) — workflow
+- [ ] Публикация репо на GitHub + первый прогон сборки (нужен аккаунт GitHub)
+- [ ] Установка/продление подписи: AltServer+AltStore или Sideloadly на этом же ПК (бесплатный Apple ID)
 
 ## Замечания
 - Не нажимать "Start Virtual Camera" в OBS — очередь создаёт наш приёмник; при занятой

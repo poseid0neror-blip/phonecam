@@ -1,0 +1,25 @@
+name: PhoneCam
+options:
+  bundleIdPrefix: local.phonecam
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+targets:
+  PhoneCam:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: PhoneCam
+        UILaunchScreen: {}
+        NSCameraUsageDescription: "PhoneCam uses the camera to stream video to your PC."
+        NSLocalNetworkUsageDescription: "PhoneCam streams video to your computer on the local network."
+        UIBackgroundModes: [camera, audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
