@@ -135,20 +135,7 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
             == (kCMSampleBufferSampleAttachmentKey_IsSyncFrame as String)
 
         var au = Data()
-
-        // SPS/PPS before every keyframe so the PC decoder can start mid-stream
-        if isSync {
-            for i in 0..<2 {
-                var length = 0
-                var ptr: UnsafePointer<UInt8>?
-                guard CMFormatDescriptionGetH264ParameterSetAtIndex(
-                    format, parameterSetIndex: i, parameterSetPointerOut: &ptr,
-                    parameterSetSizeOut: &length, parameterSetCountOut: nil,
-                    nalUnitHeaderLengthOut: nil) == noErr, let ptr else { continue }
-                au.append(contentsOf: [0, 0, 0, 1])
-                au.append(UnsafeBufferPointer(start: ptr, count: length))
-            }
-        }
+        // VideoToolbox puts SPS/PPS inline in sync frames, so mid-stream decoder start works.
 
         // AVCC (4-byte length prefixed NALs) -> Annex-B start codes
         var totalLength = 0
